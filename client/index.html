@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scotland Yard</title>
+<style>
+  :root {
+    --bg: #14181f; --panel: #1e2530; --panel2: #273040; --text: #e8e6e0;
+    --muted: #8a94a6; --accent: #f2c200;
+    --taxi: #f2c200; --bus: #2e9e44; --underground: #d53a3a; --black: #111; --ferry: #0a0a0a;
+    --d0: #1d6fd8; --d1: #d81d84; --d2: #8a2be2; --d3: #0f9b8e; --d4: #e07b00;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  h1 { font-weight: 800; letter-spacing: 2px; font-family: Georgia, "Times New Roman", serif; }
+  h1 small { display: block; font-family: system-ui, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; margin-top: 4px; }
+  button {
+    background: linear-gradient(180deg, #ffd747, #e8b800); color: #1a1a1a; border: 0; border-radius: 8px;
+    padding: 10px 18px; font-size: 15px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 2px 0 #a88600, 0 3px 8px rgba(0,0,0,.35);
+  }
+  button:active { transform: translateY(1px); box-shadow: 0 1px 0 #a88600; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.secondary { background: var(--panel2); color: var(--text); box-shadow: 0 2px 0 #151a22, 0 3px 8px rgba(0,0,0,.3); }
+  input, select {
+    background: var(--panel2); color: var(--text); border: 1px solid #3a465c;
+    border-radius: 8px; padding: 10px; font-size: 15px;
+  }
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* home + lobby */
+  .center { max-width: 460px; margin: 8vh auto; padding: 24px; }
+  .card { background: var(--panel); border-radius: 14px; padding: 22px; margin-bottom: 18px; }
+  .card h2 { margin-top: 0; font-size: 18px; }
+  .row { display: flex; gap: 10px; margin: 8px 0; }
+  .row input { flex: 1; }
+  .player-list { list-style: none; padding: 0; margin: 10px 0; }
+  .player-list li { padding: 8px 12px; background: var(--panel2); border-radius: 8px; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .tag { font-size: 12px; color: var(--muted); }
+  .code-big { font-size: 34px; letter-spacing: 8px; font-weight: 800; color: var(--accent); text-align: center; margin: 10px 0; }
+
+  /* game layout */
+  #screen-game { display: none; height: 100vh; }
+  #screen-game.active { display: flex; }
+  #board-wrap { flex: 1; min-width: 0; position: relative; background: #232a36; }
+  #board { width: 100%; height: 100%; display: block; cursor: grab; }
+  #sidebar {
+    width: 320px; background: var(--panel); padding: 14px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 12px; flex-shrink: 0;
+  }
+  #game-title { text-align: center; padding: 10px 8px 2px; }
+  #game-title .gt-name { font-family: Georgia, serif; font-size: 21px; font-weight: 800; letter-spacing: 2px; color: var(--accent); }
+  #game-title .gt-tag { font-size: 10.5px; color: var(--muted); font-style: italic; margin-top: 2px; }
+  #turn-banner { padding: 12px; border-radius: 10px; background: var(--panel2); font-weight: 700; text-align: center; border: 1px solid #37404f; font-family: Georgia, serif; letter-spacing: .5px; }
+  #turn-banner.your-turn { background: linear-gradient(180deg, #ffd747, #e8b800); color: #1a1a1a; border-color: #a88600; box-shadow: 0 0 14px rgba(242,194,0,.35); }
+  .side-section h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: 2px; border-bottom: 1px solid #333d4d; padding-bottom: 5px; }
+  #log-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .log-cell {
+    aspect-ratio: 1; border-radius: 5px; background: var(--panel2); display: flex;
+    align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff;
+    flex-direction: column; line-height: 1.1; border: 1px solid #313b4a;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,.4);
+  }
+  .log-cell.reveal-slot { border-color: var(--accent); box-shadow: inset 0 0 6px rgba(242,194,0,.25); }
+  .log-cell .rn { font-size: 8px; opacity: .6; }
+  .ticket-row { display: flex; align-items: center; gap: 8px; padding: 6px 9px; background: linear-gradient(180deg, #2b3444, #232c3a); border-radius: 8px; margin-bottom: 5px; font-size: 13px; border: 1px solid #37404f; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .ticket-row.active-piece { border-color: var(--accent); box-shadow: 0 0 8px rgba(242,194,0,.3); }
+  .dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+  .tk { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
+  .tk b { min-width: 16px; text-align: right; }
+  .tkch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  #chat-log { height: 120px; overflow-y: auto; background: var(--panel2); border-radius: 8px; padding: 8px; font-size: 13px; }
+  #chat-log div { margin-bottom: 4px; }
+  #chat-log b { color: var(--accent); }
+  #toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #d53a3a; padding: 10px 20px; border-radius: 10px; font-weight: 700;
+    display: none; z-index: 50;
+  }
+  #ticket-picker {
+    position: absolute; background: var(--panel); border-radius: 10px; padding: 8px;
+    display: none; z-index: 40; box-shadow: 0 6px 24px rgba(0,0,0,.5); gap: 6px;
+  }
+  #ticket-picker button { display: block; width: 100%; margin-bottom: 6px; color: #fff; }
+  #winner-banner {
+    position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+    background: var(--accent); color: #1a1a1a; padding: 14px 28px; border-radius: 12px;
+    font-size: 20px; font-weight: 800; display: none; z-index: 30; text-align: center;
+  }
+  /* board svg styles */
+  .edge-casing { stroke: var(--casing, rgba(0,0,0,.5)); fill: none; stroke-linecap: round; }
+  .edge-taxi { stroke: var(--taxi); stroke-width: 2.5; fill: none; stroke-linecap: round; }
+  .edge-bus { stroke: var(--bus); stroke-width: 3.5; fill: none; opacity: .95; stroke-linecap: round; }
+  .edge-underground { stroke: var(--underground); stroke-width: 5; fill: none; opacity: .9; stroke-linecap: round; }
+  .edge-ferry { stroke: var(--ferry); stroke-width: 4; fill: none; stroke-dasharray: 10 7; stroke-linecap: round; }
+  .st-name { font-size: 9.5px; font-weight: 600; fill: var(--stname, #d7dce4); text-anchor: middle; pointer-events: none; opacity: .85; paint-order: stroke; stroke: var(--stname-stroke, rgba(0,0,0,.55)); stroke-width: 2px; }
+  .water { fill: var(--water, #4a7d9e); opacity: var(--water-op, .55); }
+  .water-label { fill: #9fc4dc; font-style: italic; font-size: 26px; opacity: .8; }
+  .map-label { fill: #cfe0ec; font-family: Georgia, serif; font-style: italic; letter-spacing: 3px; opacity: .85; pointer-events: none; }
+  .map-label.on-land { fill: #7d7256; }
+  .land { stroke-width: 3; }
+  .green-zone { fill: #a9bd8f; opacity: .85; }
+  .green-label { fill: #5d7247; font-family: Georgia, serif; font-weight: 700; font-size: 15px; letter-spacing: 2px; text-anchor: middle; opacity: .9; }
+  .lake { fill: var(--water, #4a7d9e); opacity: .9; }
+  .tick { fill: none; stroke-dasharray: 8 8; display: none; pointer-events: none; }
+  .tick-taxi { stroke: var(--tick-taxi, transparent); stroke-width: 1.7; }
+  .tick-bus { stroke: var(--tick-bus, transparent); stroke-width: 1.9; }
+  .tick-underground { stroke: var(--tick-underground, #fff); stroke-width: 2.2; }
+  svg.rail-style .tick { display: inline; }
+  svg.rail-style .edge-taxi { stroke-width: 4.4; }
+  svg.rail-style .edge-bus { stroke-width: 5; opacity: 1; }
+  svg.rail-style .edge-underground { opacity: 1; stroke-width: 6; }
+  .frame rect.bar { fill: #1e3450; }
+  .frame .grid-label { fill: #d8b45a; font-size: 14px; font-weight: 700; font-family: Georgia, serif; text-anchor: middle; dominant-baseline: central; letter-spacing: 1px; }
+  .frame line { stroke: #d8b45a; stroke-width: 1; opacity: .5; }
+  .frame .inner { fill: none; stroke: #d8b45a; stroke-width: 1.6; opacity: .8; }
+  .wave { fill: none; stroke: rgba(255,255,255,.28); stroke-width: 1.6; stroke-linecap: round; }
+  .coast-glow { fill: none; stroke: #7fb0d4; stroke-width: 16; opacity: .3; }
+  .hub-plate rect { fill: #1d2733; opacity: .93; rx: 3; }
+  .hub-plate text { fill: #f3f0e6; font-size: 11px; font-weight: 800; letter-spacing: .8px; text-anchor: middle; dominant-baseline: central; }
+  .hub-plate { pointer-events: none; }
+  .compass line { stroke: #efe9d6; stroke-width: 1.5; }
+  .compass circle { fill: none; stroke: #efe9d6; stroke-width: 1.5; opacity: .8; }
+  .compass path { fill: #efe9d6; }
+  .compass text { fill: #efe9d6; font-size: 14px; font-weight: 700; text-anchor: middle; }
+  .legend-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin-bottom: 4px; }
+  .legend-swatch { width: 26px; height: 5px; border-radius: 2px; flex-shrink: 0; }
+  /* station lozenges: one coloured band per transport mode that stops there */
+  .station ellipse.halo { fill: #fdfaf0; stroke: rgba(0,0,0,.4); stroke-width: 1; }
+  .station .st-outline { fill: none; stroke: #3c382e; stroke-width: 2.2; }
+  .band-taxi { fill: var(--taxi); }
+  .band-bus { fill: var(--bus); }
+  .band-underground { fill: var(--underground); }
+  .band-ferry { fill: var(--ferry); }
+  .station text.num {
+    font-size: 13px; font-weight: 700; fill: #241f14; text-anchor: middle; dominant-baseline: central;
+    pointer-events: none; font-family: Georgia, serif;
+    paint-order: stroke; stroke: rgba(255,252,240,.9); stroke-width: 3px;
+  }
+  .station.candidate .st-outline { stroke: var(--accent); stroke-width: 5; cursor: pointer; }
+  .station.candidate ellipse.halo { stroke: var(--accent); stroke-width: 2; }
+  .station.candidate { animation: pulse 1.2s infinite; }
+  .station.from-station .st-outline { stroke: var(--accent); stroke-width: 4; }
+  @keyframes pulse { 50% { opacity: .6; } }
+  .edge-street { stroke: var(--street, transparent); fill: none; stroke-linecap: round; stroke-width: 19; }
+  .cartouche rect.frame { fill: #f3ecd7; stroke: #8a7b57; stroke-width: 2.5; }
+  .cartouche rect.inner { fill: none; stroke: #b9a97f; stroke-width: 1; }
+  .cartouche .c-title { font-family: Georgia, serif; font-weight: 800; font-size: 34px; letter-spacing: 4px; fill: #2b2f38; text-anchor: middle; }
+  .cartouche .c-tag { font-family: Georgia, serif; font-style: italic; font-size: 12.5px; fill: #6b6047; text-anchor: middle; letter-spacing: 1px; }
+  .active-det-ring { animation: ring-pulse 1s infinite; fill: none; pointer-events: none; }
+  @keyframes ring-pulse { 0%, 100% { opacity: 1; r: 20; } 50% { opacity: .4; r: 24; } }
+  /* your-turn focus mode: dim everything except the action */
+  #layer-edges, #layer-plates, .station { transition: opacity .25s; }
+  svg.my-turn #layer-edges { opacity: .3; }
+  svg.my-turn #layer-plates { opacity: .35; }
+  svg.my-turn .station:not(.candidate):not(.from-station) { opacity: .4; }
+  svg.my-turn .st-name { opacity: .5; }
+  .station.candidate .st-name, .station.from-station .st-name { opacity: 1; font-size: 12.5px; font-weight: 800; }
+  .glow-under { opacity: .3; fill: none; stroke-linecap: round; }
+  .glow-core { opacity: .95; fill: none; stroke-linecap: round; }
+  .from-ring { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-dasharray: 6 5; animation: spin-ring 6s linear infinite; pointer-events: none; }
+  @keyframes spin-ring { to { stroke-dashoffset: -110; } }
+  .mode-chip { stroke: #1a1a1a; stroke-width: 1.2; pointer-events: none; }
+  /* YOU flag + beacon */
+  .you-flag { animation: bob 1.8s ease-in-out infinite; pointer-events: none; }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  .you-flag text { font-size: 10px; font-weight: 800; fill: #1a1a1a; text-anchor: middle; dominant-baseline: central; letter-spacing: .5px; }
+  .beacon { animation: beacon-pulse 2s ease-in-out infinite; pointer-events: none; }
+  @keyframes beacon-pulse { 0%, 100% { opacity: .4; } 50% { opacity: .12; } }
+  /* departures panel */
+  .dep-row { display: flex; align-items: center; gap: 8px; padding: 6px 9px; background: var(--panel2); border: 1px solid #37404f; border-radius: 8px; margin-bottom: 4px; font-size: 13px; cursor: pointer; }
+  .dep-row:hover { border-color: var(--accent); background: #2f3949; }
+  .dep-chip { width: 26px; height: 12px; border-radius: 3px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 800; }
+  .dep-dest { flex: 1; }
+  .dep-num { color: var(--muted); font-size: 11.5px; }
+  .station.dep-hover .st-outline { stroke: #fff !important; stroke-width: 5; }
+  .station.dep-hover { opacity: 1 !important; }
+  .piece-label { font-size: 12px; font-weight: 800; fill: #fff; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  #mobile-note { display: none; }
+  @media (max-width: 760px) {
+    #screen-game.active { flex-direction: column; }
+    #sidebar { width: 100%; height: 45%; }
+    #board-wrap { height: 55%; }
+  }
+</style>
+</head>
+<body>
+
+<div id="screen-home" class="screen active">
+  <div class="center">
+    <h1>🕵️ Scotland Yard<small>The classic manhunt · London &amp; Mumbai</small></h1>
+    <div class="card">
+      <h2>Create a game</h2>
+      <div class="row"><input id="create-name" placeholder="Your name" maxlength="20"></div>
+      <div class="row"><button id="btn-create">Create room</button></div>
+    </div>
+    <div class="card">
+      <h2>Join a game</h2>
+      <div class="row"><input id="join-name" placeholder="Your name" maxlength="20"></div>
+      <div class="row">
+        <input id="join-code" placeholder="Room code" maxlength="4" style="text-transform:uppercase">
+        <button id="btn-join" class="secondary">Join</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="screen-lobby" class="screen">
+  <div class="center">
+    <h1>Lobby</h1>
+    <div class="card">
+      <div class="tag" style="text-align:center">Share this code with your friends</div>
+      <div class="code-big" id="lobby-code"></div>
+      <ul class="player-list" id="lobby-players"></ul>
+      <div id="host-controls" style="display:none">
+        <div class="row">
+          <label style="align-self:center;font-size:14px">Detectives:</label>
+          <select id="sel-detectives">
+            <option value="3">3</option><option value="4">4</option>
+            <option value="5" selected>5 (classic)</option>
+          </select>
+          <label style="align-self:center;font-size:14px">Mr. X:</label>
+          <select id="sel-mrx"><option value="random">Random</option></select>
+        </div>
+        <div class="row">
+          <label style="align-self:center;font-size:14px">Map:</label>
+          <select id="sel-map" style="flex:1">
+            <option value="london">London — Classic</option>
+            <option value="mumbai">Mumbai Chase</option>
+          </select>
+        </div>
+        <div class="row"><button id="btn-start">Start game</button></div>
+        <div class="tag">Detective pieces are shared out if there are fewer detective players than pieces. 2–6 players.</div>
+      </div>
+      <div id="lobby-map-note" class="tag" style="text-align:center"></div>
+      <div id="wait-note" class="tag" style="text-align:center">Waiting for the host to start…</div>
+    </div>
+  </div>
+</div>
+
+<div id="screen-game" class="screen">
+  <div id="board-wrap">
+    <svg id="board" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="ticket-picker"></div>
+    <div id="winner-banner"></div>
+  </div>
+  <div id="sidebar">
+    <div id="game-title"><div class="gt-name"></div><div class="gt-tag"></div></div>
+    <div id="turn-banner"></div>
+    <div class="side-section">
+      <h3>Mr. X travel log <span id="round-info" style="float:right;color:var(--text)"></span></h3>
+      <div id="log-grid"></div>
+    </div>
+    <div class="side-section" id="mrx-actions" style="display:none">
+      <button id="btn-double" style="width:100%">Use Double Move (×<span id="double-count"></span>)</button>
+    </div>
+    <div class="side-section" id="departures-section" style="display:none">
+      <h3 id="departures-title">Departures</h3>
+      <div id="departures"></div>
+    </div>
+    <div class="side-section">
+      <h3>Players &amp; tickets</h3>
+      <div id="ticket-panel"></div>
+    </div>
+    <div class="side-section">
+      <h3 id="legend-title">Transport</h3>
+      <div id="mode-legend"></div>
+    </div>
+    <div class="side-section">
+      <h3>Chat</h3>
+      <div id="chat-log"></div>
+      <div class="row" style="margin-top:6px">
+        <input id="chat-input" placeholder="Message…" style="flex:1">
+        <button id="btn-chat" class="secondary">Send</button>
+      </div>
+    </div>
+    <div class="side-section" id="again-section" style="display:none">
+      <button id="btn-again" style="width:100%">Play again</button>
+    </div>
+    <div class="side-section">
+      <button id="btn-leave" class="secondary" style="width:100%">Leave game</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script type="module">
+import { STATIONS, EDGES, BOARD_WIDTH, BOARD_HEIGHT } from "/shared/board.js";
+import { MAPS, DEFAULT_MAP } from "/shared/maps/index.js";
+import { edgeCurve, buildCityModel } from "/shared/boardgeo.js";
+import { landmarkSVG } from "/shared/landmarks.js";
+
+const $ = (id) => document.getElementById(id);
+const TICKET_COLORS = { taxi: "var(--taxi)", bus: "var(--bus)", underground: "var(--underground)", black: "#111" };
+const DET_COLORS = ["var(--d0)", "var(--d1)", "var(--d2)", "var(--d3)", "var(--d4)"];
+const REVEALS = [3, 8, 13, 18, 24];
+
+let theme = MAPS[DEFAULT_MAP];
+const tLabel = (t) => theme.modes[t].label;
+const tText = (t) => theme.modes[t].text;
+const stName = (pos) => theme.names?.[pos] ?? "";
+const stDisplay = (pos) => theme.names ? `${theme.names[pos]} (${pos})` : `${pos}`;
+
+function applyTheme(id) {
+  theme = MAPS[id] || MAPS[DEFAULT_MAP];
+  const D = theme.decor;
+  const rs = document.documentElement.style;
+  rs.setProperty("--taxi", theme.modes.taxi.color);
+  rs.setProperty("--bus", theme.modes.bus.color);
+  rs.setProperty("--underground", theme.modes.underground.color);
+  rs.setProperty("--ferry", theme.modes.ferry.color);
+  rs.setProperty("--water", D ? theme.boardBg : "#4a7d9e");
+  rs.setProperty("--water-op", D ? "1" : ".55");
+  rs.setProperty("--stname", D ? "#3a4351" : "#d7dce4");
+  rs.setProperty("--stname-stroke", D ? "rgba(244,240,228,.7)" : "rgba(0,0,0,.55)");
+  $("board-wrap").style.background = theme.boardBg;
+  svg.classList.toggle("rail-style", !!theme.railStyle);
+  VB0 = theme.viewBox || { x: 0, y: 0, w: BOARD_WIDTH, h: BOARD_HEIGHT };
+  vb = { ...VB0 };
+  applyVb();
+
+  // decor: land, greens, lakes, compass, labels — then water channel on top
+  rs.setProperty("--casing", D ? "rgba(84,68,40,.4)" : "rgba(0,0,0,.55)");
+  waterLayer.innerHTML = "";
+  vigLayer.innerHTML = "";
+  rs.setProperty("--street", D ? "#f7f0df" : "transparent");
+  for (const k of ["taxi", "bus", "underground"]) rs.setProperty("--tick-" + k, theme.modes[k].tick || "transparent");
+  if (D) {
+    waterLayer.appendChild(svgEl("path", { d: D.landPath, class: "coast-glow" }));
+    const landWrap = svgEl("g", { filter: "url(#landfx)" });
+    landWrap.appendChild(svgEl("path", { d: D.landPath, class: "land", fill: D.landColor, stroke: D.landStroke, filter: "url(#paper)" }));
+    waterLayer.appendChild(landWrap);
+    vigLayer.appendChild(svgEl("rect", { x: VB0.x, y: VB0.y, width: VB0.w, height: VB0.h, fill: "url(#vig)" }));
+    // the illustrated city: buildings, parks, trees — baked once per map, then cached
+    if (theme.fabric) {
+      if (!cityCache[theme.id]) {
+        const model = buildCityModel(theme, VB0);
+        cityCache[theme.id] = { model, href: renderCityCanvas(model, theme, VB0) };
+      }
+      cityModel = cityCache[theme.id].model;
+      waterLayer.appendChild(svgEl("image", {
+        href: cityCache[theme.id].href, x: VB0.x, y: VB0.y, width: VB0.w, height: VB0.h, preserveAspectRatio: "none",
+      }));
+    } else {
+      cityModel = null;
+    }
+    for (const g of D.greens || []) {
+      if (!theme.fabric) waterLayer.appendChild(svgEl("path", { d: g.path, class: "green-zone" }));
+      if (g.label) {
+        const words = g.label.text.split(" ");
+        const lh = (g.label.size || 15) + 4;
+        words.forEach((w, i) => {
+          const t = svgEl("text", { x: g.label.x, y: g.label.y + i * lh - ((words.length - 1) * lh) / 2, class: "green-label", "font-size": g.label.size || 15 });
+          t.textContent = w;
+          waterLayer.appendChild(t);
+        });
+      }
+    }
+    for (const p of theme.fabric?.parks || []) {
+      if (!p.label) continue;
+      const t = svgEl("text", { x: p.cx, y: p.cy + p.ry + 16, class: "green-label", "font-size": 13 });
+      t.textContent = p.label;
+      waterLayer.appendChild(t);
+    }
+    for (const l of D.lakes || []) waterLayer.appendChild(svgEl("ellipse", { cx: l.cx, cy: l.cy, rx: l.rx, ry: l.ry, class: "lake" }));
+  }
+  if (theme.water) {
+    const w = svgEl("path", { d: theme.water.path, class: "water" });
+    if (D) { w.setAttribute("stroke", "#8fb6cc"); w.setAttribute("stroke-width", "2.5"); w.setAttribute("stroke-opacity", ".6"); }
+    waterLayer.appendChild(w);
+  }
+  // bridges where streets cross the water
+  for (const br of cityModel?.bridges || []) {
+    const d = "M " + br.pts.map((p) => p.join(" ")).join(" L ");
+    waterLayer.appendChild(svgEl("path", { d, stroke: "#877c64", "stroke-width": 27, fill: "none" }));
+    waterLayer.appendChild(svgEl("path", { d, stroke: "#ded3b4", "stroke-width": 22, fill: "none" }));
+  }
+  // boats on open water
+  for (const bt of cityModel?.boats || []) {
+    const g = svgEl("g", { transform: `translate(${bt.x},${bt.y}) rotate(${bt.rot})`, opacity: ".9" });
+    g.appendChild(svgEl("rect", { x: -bt.len / 2, y: -2.6, width: bt.len, height: 5.2, rx: 2.6, fill: "#e9e4d8", stroke: "#5b5142", "stroke-width": 1 }));
+    g.appendChild(svgEl("rect", { x: -bt.len / 6, y: -1.4, width: bt.len / 3, height: 2.8, rx: 1.2, fill: "#8a8073" }));
+    g.appendChild(svgEl("line", { x1: -bt.len / 2 - 8, y1: 0, x2: -bt.len / 2 - 2.5, y2: 0, stroke: "rgba(255,255,255,.55)", "stroke-width": 1.5 }));
+    waterLayer.appendChild(g);
+  }
+  // wave strokes on the sea
+  for (const wv of cityModel?.waves || []) {
+    waterLayer.appendChild(svgEl("path", { d: `M ${wv.x - wv.w} ${wv.y} q ${wv.w} -5 ${wv.w * 2} 0`, class: "wave" }));
+  }
+  // illustrated landmarks
+  for (const lm of D?.landmarks || []) {
+    const g = svgEl("g", { transform: `translate(${lm.x},${lm.y}) scale(${lm.scale || 1})`, opacity: ".95" });
+    g.innerHTML = landmarkSVG(lm.type);
+    waterLayer.appendChild(g);
+  }
+  // grid-referenced navy frame (drawn above everything, in the vignette layer)
+  if (theme.frame && D) {
+    const fw = 34, gold = [];
+    const fr = svgEl("g", { class: "frame" });
+    fr.appendChild(svgEl("rect", { class: "bar", x: VB0.x, y: VB0.y, width: VB0.w, height: fw }));
+    fr.appendChild(svgEl("rect", { class: "bar", x: VB0.x, y: VB0.y + VB0.h - fw, width: VB0.w, height: fw }));
+    fr.appendChild(svgEl("rect", { class: "bar", x: VB0.x, y: VB0.y, width: fw, height: VB0.h }));
+    fr.appendChild(svgEl("rect", { class: "bar", x: VB0.x + VB0.w - fw, y: VB0.y, width: fw, height: VB0.h }));
+    fr.appendChild(svgEl("rect", { class: "inner", x: VB0.x + fw, y: VB0.y + fw, width: VB0.w - 2 * fw, height: VB0.h - 2 * fw }));
+    const cell = 120;
+    for (let i = 0; i * cell < VB0.w - fw; i++) {
+      const cx = VB0.x + fw + i * cell + cell / 2;
+      if (cx > VB0.x + VB0.w - fw) break;
+      const ch = String.fromCharCode(65 + i);
+      for (const yy of [VB0.y + fw / 2, VB0.y + VB0.h - fw / 2]) {
+        const t = svgEl("text", { x: cx, y: yy, class: "grid-label" });
+        t.textContent = ch;
+        fr.appendChild(t);
+      }
+    }
+    for (let i = 0; i * cell < VB0.h - fw; i++) {
+      const cy = VB0.y + fw + i * cell + cell / 2;
+      if (cy > VB0.y + VB0.h - fw) break;
+      for (const xx of [VB0.x + fw / 2, VB0.x + VB0.w - fw / 2]) {
+        const t = svgEl("text", { x: xx, y: cy, class: "grid-label" });
+        t.textContent = i + 1;
+        fr.appendChild(t);
+      }
+    }
+    vigLayer.appendChild(fr);
+  }
+  const allLabels = [...(theme.water?.labels || []), ...(D?.labels || [])];
+  for (const L of allLabels) {
+    const t = svgEl("text", {
+      x: L.x, y: L.y, class: "map-label" + (D ? "" : " water-label"),
+      "font-size": L.size || 26, transform: `rotate(${L.rotate || 0} ${L.x} ${L.y})`,
+    });
+    t.textContent = L.text;
+    waterLayer.appendChild(t);
+  }
+  if (D?.compass) {
+    const { x, y, r } = D.compass;
+    const c = svgEl("g", { class: "compass" });
+    c.appendChild(svgEl("circle", { cx: x, cy: y, r }));
+    c.appendChild(svgEl("path", { d: `M ${x},${y - r + 4} L ${x + 5},${y} L ${x},${y + r - 4} L ${x - 5},${y} Z` }));
+    c.appendChild(svgEl("line", { x1: x - r + 4, y1: y, x2: x + r - 4, y2: y }));
+    const n = svgEl("text", { x, y: y - r - 6 });
+    n.textContent = "N";
+    c.appendChild(n);
+    waterLayer.appendChild(c);
+  }
+  if (D?.cartouche) {
+    const { x, y, w, h } = D.cartouche;
+    const c = svgEl("g", { class: "cartouche", filter: "url(#landfx)" });
+    c.appendChild(svgEl("rect", { class: "frame", x, y, width: w, height: h, rx: 6 }));
+    c.appendChild(svgEl("rect", { class: "inner", x: x + 6, y: y + 6, width: w - 12, height: h - 12, rx: 3 }));
+    const t1 = svgEl("text", { class: "c-title", x: x + w / 2, y: y + h / 2 + 3 });
+    t1.textContent = theme.title.toUpperCase();
+    c.appendChild(t1);
+    const t2 = svgEl("text", { class: "c-tag", x: x + w / 2, y: y + h - 15 });
+    t2.textContent = theme.tagline || "";
+    c.appendChild(t2);
+    waterLayer.appendChild(c);
+  }
+
+  // station names, hub plates, tooltips
+  const hubs = new Set(D?.hubs || []);
+  plateLayer.innerHTML = "";
+  for (const g of stationLayer.children) {
+    const id = +g.dataset.id;
+    g.querySelector(".st-name").textContent = hubs.has(id) ? "" : stName(id);
+    const modeText = stationModes(id).map((m) => theme.modes[m].short).join(" · ");
+    g.querySelector("title").textContent = `${theme.names ? `${theme.names[id]} (${id})` : `Station ${id}`} — ${modeText}`;
+    if (hubs.has(id) && theme.names) {
+      const st = STATIONS[id];
+      const name = theme.names[id].toUpperCase();
+      const w = name.length * 7.5 + 16;
+      const plate = svgEl("g", { class: "hub-plate" });
+      plate.appendChild(svgEl("rect", { x: st.x - w / 2, y: st.y + 22, width: w, height: 18, rx: 3 }));
+      const t = svgEl("text", { x: st.x, y: st.y + 31.5 });
+      t.textContent = name;
+      plate.appendChild(t);
+      plateLayer.appendChild(plate);
+    }
+  }
+  $("btn-double").firstChild.textContent = `Use ${theme.flavor.doubleLabel} (×`;
+  document.querySelector("#game-title .gt-name").textContent = theme.title.toUpperCase();
+  document.querySelector("#game-title .gt-tag").textContent = theme.tagline || "The classic manhunt";
+
+  // sidebar transport legend
+  $("legend-title").textContent = `Transport — ${theme.title}`;
+  const leg = $("mode-legend");
+  leg.innerHTML = "";
+  for (const key of ["taxi", "bus", "underground", "black"]) {
+    const m = theme.modes[key];
+    const row = document.createElement("div");
+    row.className = "legend-row";
+    const sw = m.tick
+      ? `repeating-linear-gradient(90deg, ${m.color} 0 6px, ${m.tick} 6px 9px)`
+      : m.color;
+    row.innerHTML = `<span class="legend-swatch" style="background:${sw};${key === "black" ? "border:1px solid #555;" : ""}"></span><span>${esc(m.label)}</span>`;
+    leg.appendChild(row);
+  }
+  const note = document.createElement("div");
+  note.className = "tag";
+  note.style.marginTop = "4px";
+  note.textContent = "Bands on a station badge = transport that stops there (hover a station for details).";
+  leg.appendChild(note);
+}
+
+let ws = null, me = null, lobby = null, game = null, myMoves = null, canDouble = false;
+let lastActivePieceKey = null;
+
+// ---------- connection ----------
+function connect(onOpen) {
+  if (ws) { ws.onclose = null; ws.close(); } // prevent stale ws from triggering reconnect
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}`);
+  ws.onopen = onOpen;
+  ws.onmessage = (ev) => handleMessage(JSON.parse(ev.data));
+  ws.onclose = () => setTimeout(tryResume, 1500); // auto-reconnect
+}
+function sendMsg(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); }
+
+function tryResume() {
+  if (ws && ws.readyState < 2) return; // already connecting or open
+  const saved = JSON.parse(sessionStorage.getItem("sy-session") || "null");
+  if (!saved) return; // no session — user will connect via create/join buttons
+  connect(() => sendMsg({ type: "rejoin", code: saved.code, token: saved.token }));
+}
+
+function handleMessage(msg) {
+  switch (msg.type) {
+    case "joined":
+      me = { playerId: msg.playerId, token: msg.token, code: msg.code };
+      sessionStorage.setItem("sy-session", JSON.stringify({ code: msg.code, token: msg.token }));
+      break;
+    case "lobby":
+      lobby = msg;
+      applyTheme(msg.map);
+      if (!msg.started) { showScreen("lobby"); renderLobby(); }
+      break;
+    case "state":
+      game = msg;
+      myMoves = msg.validMoves;
+      canDouble = msg.canDouble;
+      showScreen("game");
+      renderGame();
+      break;
+    case "chat": addChat(msg.from, msg.text); break;
+    case "error": toast(msg.message); break;
+  }
+}
+
+// ---------- screens ----------
+function showScreen(name) {
+  for (const s of document.querySelectorAll(".screen")) s.classList.remove("active");
+  $("screen-" + name).classList.add("active");
+}
+
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => (t.style.display = "none"), 3500);
+}
+
+// ---------- home ----------
+$("btn-create").onclick = () => {
+  const name = $("create-name").value.trim() || "Player";
+  connect(() => sendMsg({ type: "create", name }));
+};
+$("btn-join").onclick = () => {
+  const name = $("join-name").value.trim() || "Player";
+  const code = $("join-code").value.trim().toUpperCase();
+  if (code.length !== 4) return toast("Enter the 4-letter room code");
+  connect(() => sendMsg({ type: "join", code, name }));
+};
+$("btn-leave").onclick = () => { sessionStorage.removeItem("sy-session"); location.reload(); };
+
+// ---------- lobby ----------
+function renderLobby() {
+  $("lobby-code").textContent = lobby.code;
+  const ul = $("lobby-players");
+  ul.innerHTML = "";
+  for (const p of lobby.players) {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${esc(p.name)}${p.id === me.playerId ? " (you)" : ""}</span>
+      <span class="tag">${p.id === lobby.hostId ? "host " : ""}${p.connected ? "" : "· offline"}</span>`;
+    ul.appendChild(li);
+  }
+  const isHost = lobby.hostId === me.playerId;
+  $("host-controls").style.display = isHost ? "block" : "none";
+  $("wait-note").style.display = isHost ? "none" : "block";
+  if (isHost) {
+    $("sel-detectives").value = lobby.numDetectives;
+    const sel = $("sel-mrx");
+    sel.innerHTML = `<option value="random">Random</option>` +
+      lobby.players.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+    sel.value = lobby.mrxChoice;
+    $("sel-map").value = lobby.map || DEFAULT_MAP;
+  }
+  $("lobby-map-note").textContent = `Map: ${(MAPS[lobby.map] || MAPS[DEFAULT_MAP]).title}`;
+}
+$("sel-detectives").onchange = (e) => sendMsg({ type: "settings", numDetectives: +e.target.value });
+$("sel-mrx").onchange = (e) => sendMsg({ type: "settings", mrxChoice: e.target.value });
+$("sel-map").onchange = (e) => sendMsg({ type: "settings", map: e.target.value });
+$("btn-start").onclick = () => sendMsg({ type: "start" });
+$("btn-again").onclick = () => sendMsg({ type: "again" });
+
+// ---------- board rendering ----------
+const svg = $("board");
+svg.setAttribute("viewBox", `0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`);
+let waterLayer, edgeLayer, glowLayer, stationLayer, plateLayer, chipLayer, pieceLayer, vigLayer;
+let cityModel = null;
+const cityCache = {};
+const FERRY_STATIONS = new Set(EDGES.filter(([, , t]) => t === "ferry").flatMap(([a, b]) => [a, b]));
+function stationModes(id) {
+  const st = STATIONS[id];
+  const bands = [];
+  if (st.types.includes("underground")) bands.push("underground");
+  if (st.types.includes("bus")) bands.push("bus");
+  bands.push("taxi");
+  if (FERRY_STATIONS.has(id)) bands.push("ferry");
+  return bands;
+}
+// visual band layout: taxi-only = solid; +bus = halves; all three = rail centred
+// between taxi and bus; ferry stations get a thin launch strip at the bottom.
+function stationBandLayout(id) {
+  const st = STATIONS[id];
+  const hasBus = st.types.includes("bus"), hasRail = st.types.includes("underground");
+  const main = hasRail ? ["taxi", "underground", "bus"] : hasBus ? ["taxi", "bus"] : ["taxi"];
+  const segs = [];
+  const H = 25, top = -12.5;
+  const ferry = FERRY_STATIONS.has(id);
+  const mainH = ferry ? H - 6 : H;
+  main.forEach((m, i) => segs.push({ m, y: top + (i * mainH) / main.length, h: mainH / main.length + 0.4 }));
+  if (ferry) segs.push({ m: "ferry", y: top + mainH, h: 6.4 });
+  return segs;
+}
+const DET_HEX = ["#1d6fd8", "#d81d84", "#8a2be2", "#0f9b8e", "#e07b00"];
+buildBoard();
+
+function svgEl(tag, attrs = {}) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+// Renders the shared city model (buildings, parks, trees) to a canvas image.
+function renderCityCanvas(model, th, VB) {
+  const D = th.decor;
+  const scale = 2;
+  const cv = document.createElement("canvas");
+  cv.width = VB.w * scale; cv.height = VB.h * scale;
+  const ctx = cv.getContext("2d");
+  ctx.scale(scale, scale);
+  ctx.translate(-VB.x, -VB.y);
+  // forests / decor greens
+  for (const g of D?.greens || []) {
+    const gp = new Path2D(g.path);
+    ctx.fillStyle = "#a9bd8f"; ctx.fill(gp);
+    ctx.strokeStyle = "#87a468"; ctx.lineWidth = 1.5; ctx.stroke(gp);
+  }
+  // parks
+  for (const p of model.parks) {
+    ctx.beginPath();
+    p.outline.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.fillStyle = "#a5c185"; ctx.fill();
+    ctx.strokeStyle = "#87a468"; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  for (const pt of model.paths) { ctx.strokeStyle = "#ece4cd"; ctx.lineWidth = 3; ctx.stroke(new Path2D(pt.d)); }
+  // minor lanes the buildings align to
+  ctx.strokeStyle = "#efe7d2"; ctx.lineWidth = 7; ctx.lineCap = "round";
+  for (const [x1, y1, x2, y2] of model.lanes) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+  // garden squares
+  for (const s of model.squares) {
+    ctx.fillStyle = "#a5c185"; ctx.fillRect(s.x - s.s / 2, s.y - s.s / 2, s.s, s.s);
+    ctx.strokeStyle = "#87a468"; ctx.lineWidth = 1.2; ctx.strokeRect(s.x - s.s / 2, s.y - s.s / 2, s.s, s.s);
+  }
+  for (const pd of model.ponds) {
+    ctx.beginPath(); ctx.ellipse(pd.cx, pd.cy, pd.rx, pd.ry, 0, 0, 7);
+    ctx.fillStyle = "#6fa3c4"; ctx.fill();
+    ctx.strokeStyle = "#54809c"; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  // buildings (rotated to face their street, gabled roofs)
+  for (const b of model.blocks) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate((b.rot * Math.PI) / 180);
+    ctx.fillStyle = b.color;
+    ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+    ctx.fillStyle = "rgba(90,70,45,.16)";           // shaded roof slope
+    ctx.fillRect(-b.w / 2, 0, b.w, b.h / 2);
+    ctx.fillStyle = "rgba(90,70,45,.35)";           // bottom/right shadow edges
+    ctx.fillRect(-b.w / 2, b.h / 2 - 2, b.w, 2);
+    ctx.fillRect(b.w / 2 - 2, -b.h / 2, 2, b.h);
+    ctx.fillStyle = "rgba(255,255,255,.4)";          // lit top edge
+    ctx.fillRect(-b.w / 2, -b.h / 2, b.w, 1.5);
+    ctx.strokeStyle = "rgba(60,45,25,.3)";           // roof ridge
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-b.w / 2 + 2, 0); ctx.lineTo(b.w / 2 - 2, 0); ctx.stroke();
+    if (b.big) { ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 1.4; ctx.strokeRect(-b.w / 2 + 1.2, -b.h / 2 + 1.2, b.w - 2.4, b.h - 2.4); }
+    if (b.chim) { ctx.fillStyle = "rgba(70,50,30,.55)"; ctx.fillRect(-b.w / 4 - 1, -b.h / 4 - 1, 2.6, 2.6); }
+    ctx.restore();
+  }
+  // trees
+  for (const t of model.trees) {
+    ctx.beginPath(); ctx.arc(t.x + 0.8, t.y + 0.8, t.r, 0, 7); ctx.fillStyle = "rgba(60,90,40,.45)"; ctx.fill();
+    ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 7); ctx.fillStyle = t.dark ? "#5f8c48" : "#6f9c53"; ctx.fill();
+    ctx.beginPath(); ctx.arc(t.x - t.r * 0.3, t.y - t.r * 0.3, t.r * 0.45, 0, 7); ctx.fillStyle = "rgba(255,255,255,.22)"; ctx.fill();
+  }
+  return cv.toDataURL("image/png");
+}
+
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  const r = c(((n >> 16) & 255) * f), g = c(((n >> 8) & 255) * f), b = c((n & 255) * f);
+  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
+}
+function buildBoard() {
+  waterLayer = svgEl("g"); edgeLayer = svgEl("g", { id: "layer-edges" }); glowLayer = svgEl("g");
+  stationLayer = svgEl("g"); plateLayer = svgEl("g", { id: "layer-plates" }); chipLayer = svgEl("g");
+  pieceLayer = svgEl("g"); vigLayer = svgEl("g");
+  vigLayer.setAttribute("pointer-events", "none");
+  glowLayer.setAttribute("pointer-events", "none");
+  chipLayer.setAttribute("pointer-events", "none");
+
+  // defs: piece gradients, shadows, paper grain, vignette
+  const defs = svgEl("defs");
+  const grad = (id, hex) =>
+    `<radialGradient id="${id}" cx="35%" cy="28%" r="80%">` +
+    `<stop offset="0%" stop-color="${shade(hex, 1.55)}"/>` +
+    `<stop offset="55%" stop-color="${hex}"/>` +
+    `<stop offset="100%" stop-color="${shade(hex, 0.55)}"/></radialGradient>`;
+  defs.innerHTML =
+    DET_HEX.map((h, i) => grad("gd" + i, h)).join("") +
+    grad("gdx", "#2e3138") +
+    `<filter id="landfx" x="-5%" y="-5%" width="110%" height="112%">
+       <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#081b28" flood-opacity="0.55"/>
+     </filter>
+     <filter id="paper">
+       <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"/>
+       <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.055 0" result="na"/>
+       <feComposite in="na" in2="SourceGraphic" operator="in" result="tex"/>
+       <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="tex"/></feMerge>
+     </filter>
+     <radialGradient id="vig" cx="50%" cy="50%" r="72%">
+       <stop offset="68%" stop-color="#000" stop-opacity="0"/>
+       <stop offset="100%" stop-color="#000" stop-opacity="0.3"/>
+     </radialGradient>
+     <clipPath id="st-clip"><ellipse cx="0" cy="0" rx="16.5" ry="12.5"/></clipPath>`;
+  svg.appendChild(defs);
+
+  // routes: street band, then dark casing under each coloured line, railway ticks over local lines
+  const offsets = { underground: -5, bus: 4, taxi: 0, ferry: 0 };
+  const casingW = { underground: 8, bus: 6, taxi: 4.5, ferry: 7 };
+  const order = ["underground", "bus", "ferry", "taxi"];
+  for (const [a, b, t] of EDGES) {
+    if (t === "ferry") continue;
+    edgeLayer.appendChild(svgEl("path", { d: edgeCurve(a, b, 0).d, class: "edge-street" }));
+  }
+  for (const type of order) {
+    for (const [a, b, t] of EDGES) {
+      if (t !== type) continue;
+      edgeLayer.appendChild(svgEl("path", { d: edgeCurve(a, b, offsets[t]).d, class: "edge-casing", "stroke-width": casingW[t] }));
+    }
+    for (const [a, b, t] of EDGES) {
+      if (t !== type) continue;
+      edgeLayer.appendChild(svgEl("path", { d: edgeCurve(a, b, offsets[t]).d, class: "edge-" + t }));
+      if (t !== "ferry") {
+        edgeLayer.appendChild(svgEl("path", { d: edgeCurve(a, b, offsets[t]).d, class: "tick tick-" + t }));
+      }
+    }
+  }
+  for (const [id, st] of Object.entries(STATIONS)) {
+    const g = svgEl("g", { class: "station", "data-id": id, transform: `translate(${st.x},${st.y})` });
+    g.appendChild(svgEl("ellipse", { class: "halo", cx: 0, cy: 0, rx: 19.5, ry: 15.5 }));
+    // coloured bands showing which transports stop here
+    const bg = svgEl("g", { "clip-path": "url(#st-clip)" });
+    for (const seg of stationBandLayout(+id)) {
+      bg.appendChild(svgEl("rect", { x: -17, y: seg.y, width: 34, height: seg.h, class: "band-" + seg.m }));
+    }
+    g.appendChild(bg);
+    g.appendChild(svgEl("ellipse", { class: "st-outline", cx: 0, cy: 0, rx: 16.5, ry: 12.5 }));
+    const txt = svgEl("text", { x: 0, y: 0, class: "num" });
+    txt.textContent = id;
+    g.appendChild(txt);
+    const name = svgEl("text", { x: 0, y: 31, class: "st-name" });
+    g.appendChild(name);
+    g.appendChild(svgEl("title"));
+    g.addEventListener("click", (ev) => onStationClick(+id, ev));
+    stationLayer.appendChild(g);
+  }
+  svg.append(waterLayer, edgeLayer, glowLayer, stationLayer, plateLayer, chipLayer, pieceLayer, vigLayer);
+}
+
+// pan & zoom
+let VB0 = { x: 0, y: 0, w: BOARD_WIDTH, h: BOARD_HEIGHT };
+let vb = { ...VB0 };
+function applyVb() { svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
+function panToStation(stationId) {
+  const st = STATIONS[stationId];
+  if (!st) return;
+  vb.x = st.x - vb.w / 2;
+  vb.y = st.y - vb.h / 2;
+  applyVb();
+}
+svg.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const scale = e.deltaY > 0 ? 1.12 : 0.89;
+  const pt = svgPoint(e);
+  const nw = Math.min(Math.max(vb.w * scale, 300), VB0.w * 1.4);
+  const nh = nw * (VB0.h / VB0.w);
+  vb.x = pt.x - ((pt.x - vb.x) / vb.w) * nw;
+  vb.y = pt.y - ((pt.y - vb.y) / vb.h) * nh;
+  vb.w = nw; vb.h = nh;
+  applyVb();
+}, { passive: false });
+let panning = null;
+svg.addEventListener("pointerdown", (e) => { panning = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y }; });
+svg.addEventListener("pointermove", (e) => {
+  if (!panning) return;
+  const r = svg.getBoundingClientRect();
+  vb.x = panning.vx - (e.clientX - panning.x) * (vb.w / r.width);
+  vb.y = panning.vy - (e.clientY - panning.y) * (vb.h / r.height);
+  applyVb();
+});
+addEventListener("pointerup", () => (panning = null));
+function svgPoint(e) {
+  const r = svg.getBoundingClientRect();
+  return { x: vb.x + ((e.clientX - r.left) / r.width) * vb.w, y: vb.y + ((e.clientY - r.top) / r.height) * vb.h };
+}
+
+// ---------- game rendering ----------
+function renderGame() {
+  const v = game.view, you = game.you, active = game.active;
+  // pieces
+  pieceLayer.innerHTML = "";
+  v.detectives.forEach((d, i) => {
+    const st = STATIONS[d.position];
+    const mine = you.pieces?.includes(i);
+    const isActive = active?.role === "detective" && active.pieceIndex === i && active.playerId === me.playerId;
+    if (isActive) {
+      pieceLayer.appendChild(svgEl("circle", {
+        cx: st.x, cy: st.y - 24, r: 20, stroke: "#f2c200", "stroke-width": 3, class: "active-det-ring",
+      }));
+    }
+    pieceLayer.appendChild(svgEl("ellipse", { cx: st.x + 1, cy: st.y - 9, rx: 10, ry: 3.5, fill: "rgba(0,0,0,.38)" }));
+    pieceLayer.appendChild(svgEl("circle", {
+      cx: st.x, cy: st.y - 24, r: 13, fill: `url(#gd${i})`,
+      stroke: isActive || mine ? "#fff" : shade(DET_HEX[i], 0.45),
+      "stroke-width": isActive ? 3.5 : (mine ? 2.5 : 1.5),
+    }));
+    pieceLayer.appendChild(svgEl("ellipse", { cx: st.x - 4, cy: st.y - 29, rx: 5, ry: 3, fill: "rgba(255,255,255,.35)" }));
+    const t = svgEl("text", { x: st.x, y: st.y - 23, class: "piece-label" });
+    t.textContent = "D" + (i + 1);
+    pieceLayer.appendChild(t);
+    if (mine) addYouMarker(st, DET_HEX[i]);
+  });
+  const xPos = v.mrx.position ?? null;
+  const showGhost = xPos === null && v.mrx.lastRevealed !== null;
+  if (xPos !== null) {
+    const st = STATIONS[xPos];
+    pieceLayer.appendChild(svgEl("ellipse", { cx: st.x + 1, cy: st.y - 8, rx: 11, ry: 4, fill: "rgba(0,0,0,.4)" }));
+    pieceLayer.appendChild(svgEl("circle", { cx: st.x, cy: st.y - 24, r: 14, fill: "url(#gdx)", stroke: "var(--accent)", "stroke-width": 3 }));
+    pieceLayer.appendChild(svgEl("ellipse", { cx: st.x - 4.5, cy: st.y - 29.5, rx: 5.5, ry: 3, fill: "rgba(255,255,255,.25)" }));
+    const t = svgEl("text", { x: st.x, y: st.y - 23, class: "piece-label" });
+    t.textContent = "X";
+    pieceLayer.appendChild(t);
+    if (you.role === "mrx") addYouMarker(st, "#f2c200");
+  } else if (showGhost) {
+    // NOT Mr. X's live position — where he last surfaced on a reveal round (3/8/13/18/24)
+    const st = STATIONS[v.mrx.lastRevealed];
+    const revealRound = [...v.mrx.log].reverse().find((e) => e.revealed)?.round;
+    const g = svgEl("g", { class: "last-seen", opacity: "0.8" });
+    g.appendChild(svgEl("circle", { cx: st.x, cy: st.y, r: 20, fill: "none", stroke: "#666e7a", "stroke-width": 2.5, "stroke-dasharray": "5 5" }));
+    const w = 96;
+    g.appendChild(svgEl("rect", { x: st.x - w / 2, y: st.y - 46, width: w, height: 16, rx: 8, fill: "#666e7a", opacity: ".92" }));
+    const t = svgEl("text", { x: st.x, y: st.y - 38, class: "piece-label", "font-size": "9.5" });
+    t.textContent = `X LAST SEEN · R${revealRound ?? "?"}`;
+    g.appendChild(t);
+    pieceLayer.appendChild(g);
+  }
+
+  // candidates + route highlighting
+  for (const g of stationLayer.children) g.classList.remove("candidate", "from-station", "dep-hover");
+  glowLayer.innerHTML = "";
+  chipLayer.innerHTML = "";
+  const myTurn = !!myMoves && active?.playerId === me.playerId;
+  svg.classList.toggle("my-turn", myTurn);
+  let fromStation = null;
+  if (myTurn) {
+    fromStation = active.role === "mrx" ? v.mrx.position : v.detectives[active.pieceIndex]?.position;
+    const fs = STATIONS[fromStation];
+    if (fs) {
+      stationLayer.querySelector(`[data-id="${fromStation}"]`)?.classList.add("from-station");
+      glowLayer.appendChild(svgEl("circle", { cx: fs.x, cy: fs.y, r: 21, class: "from-ring" }));
+    }
+    // glowing route lines, colour-coded by ticket, following the curved roads
+    const glowOff = { taxi: 0, bus: 4, underground: -5, black: 9 };
+    for (const m of myMoves) {
+      if (!STATIONS[fromStation] || !STATIONS[m.to]) continue;
+      const col = m.ticket === "black" ? "#111" : theme.modes[m.ticket].color;
+      const d = edgeCurve(fromStation, m.to, glowOff[m.ticket] ?? 0).d;
+      glowLayer.appendChild(svgEl("path", { d, class: "glow-under", stroke: col, "stroke-width": 12 }));
+      glowLayer.appendChild(svgEl("path", { d, class: "glow-core", stroke: col, "stroke-width": 4, "stroke-dasharray": m.ticket === "black" ? "8 6" : "none" }));
+    }
+    // ticket dots above each reachable station
+    const byDest = new Map();
+    for (const m of myMoves) {
+      if (!byDest.has(m.to)) byDest.set(m.to, []);
+      byDest.get(m.to).push(m.ticket);
+    }
+    for (const [to, tickets] of byDest) {
+      const st = STATIONS[to];
+      const startX = st.x - ((tickets.length - 1) * 11) / 2;
+      tickets.forEach((tk, j) => {
+        chipLayer.appendChild(svgEl("circle", {
+          cx: startX + j * 11, cy: st.y - 24, r: 4.8, class: "mode-chip",
+          fill: tk === "black" ? "#111" : theme.modes[tk].color,
+        }));
+      });
+    }
+  }
+  if (myMoves) {
+    for (const m of myMoves) {
+      stationLayer.querySelector(`[data-id="${m.to}"]`)?.classList.add("candidate");
+    }
+  }
+  renderDepartures(myTurn);
+
+  // auto-pan to active piece when it changes
+  if (active && v.phase !== "over") {
+    let panTarget = null;
+    if (active.role === "mrx" && active.playerId === me.playerId) {
+      // Mr. X: pan to own position at game start
+      panTarget = { key: `mrx-${v.round}`, stationId: v.mrx.position };
+    } else if (active.role === "detective" && active.playerId === me.playerId) {
+      // Detective: pan to the piece that needs to move
+      panTarget = { key: `det-${active.pieceIndex}`, stationId: v.detectives[active.pieceIndex]?.position };
+    }
+    if (panTarget && panTarget.stationId != null && panTarget.key !== lastActivePieceKey) {
+      lastActivePieceKey = panTarget.key;
+      panToStation(panTarget.stationId);
+    }
+  }
+  if (v.phase === "over") lastActivePieceKey = null;
+
+  // banner
+  const banner = $("turn-banner");
+  banner.classList.remove("your-turn");
+  if (v.phase === "over") {
+    banner.textContent = v.winner === "mrx" ? "Mr. X wins!" : "Detectives win!";
+    const wb = $("winner-banner");
+    wb.style.display = "block";
+    wb.innerHTML = `${v.winner === "mrx" ? "🎩 Mr. X wins!" : "🚨 Detectives win!"}<br><small>${esc(v.winReason)}</small>`;
+    $("again-section").style.display = lobby && lobby.hostId === me.playerId ? "block" : "none";
+  } else {
+    $("winner-banner").style.display = "none";
+    $("again-section").style.display = "none";
+    const isMe = active?.playerId === me.playerId;
+    if (isMe) banner.classList.add("your-turn");
+    if (active?.role === "mrx") {
+      banner.textContent = isMe
+        ? (v.mrx.doubleMovesLeft > 0 ? `Your move (double: ${v.mrx.doubleMovesLeft} left)` : "Your move, Mr. X")
+        : "Mr. X is moving…";
+    } else {
+      const name = playerName(active?.playerId);
+      banner.textContent = isMe ? `Your move — Detective D${active.pieceIndex + 1}` : `${name} — D${(active?.pieceIndex ?? 0) + 1} moving…`;
+    }
+  }
+  $("round-info").textContent = `Round ${Math.min(v.round, v.maxRounds)} / ${v.maxRounds}`;
+
+  // travel log
+  const grid = $("log-grid");
+  grid.innerHTML = "";
+  for (let r = 1; r <= v.maxRounds; r++) {
+    const cell = document.createElement("div");
+    cell.className = "log-cell";
+    if (REVEALS.includes(r)) cell.classList.add("reveal-slot");
+    const entry = v.mrx.log.find((e) => e.round === r);
+    if (entry) {
+      cell.style.background = TICKET_COLORS[entry.ticket];
+      cell.style.color = tText(entry.ticket);
+      cell.innerHTML = `<span class="rn">${r}</span><span>${entry.position ?? "?"}</span>`;
+    } else {
+      cell.innerHTML = `<span class="rn">${r}</span>`;
+    }
+    grid.appendChild(cell);
+  }
+
+  // double move button
+  const meIsX = you.role === "mrx";
+  $("mrx-actions").style.display = meIsX && canDouble ? "block" : "none";
+  $("double-count").textContent = v.mrx.tickets.double;
+
+  // ticket panel
+  const panel = $("ticket-panel");
+  panel.innerHTML = "";
+  const xRow = document.createElement("div");
+  xRow.className = "ticket-row";
+  xRow.innerHTML = `<span class="dot" style="background:#111;border:2px solid var(--accent)"></span>
+    <span>Mr. X ${meIsX ? "(you)" : ""}</span>
+    <span class="tk">${tkChip("black", v.mrx.tickets.black)} <b style="margin-left:6px">2×</b>${v.mrx.tickets.double}</span>`;
+  panel.appendChild(xRow);
+  v.detectives.forEach((d, i) => {
+    const owner = lobby?.players.find((p) => p.pieces?.includes(i));
+    const isMyPiece = you.pieces?.includes(i);
+    const isActivePiece = active?.role === "detective" && active.pieceIndex === i;
+    const row = document.createElement("div");
+    row.className = "ticket-row" + (isActivePiece ? " active-piece" : "");
+    row.style.cursor = "pointer";
+    row.title = "Click to find this piece on the board";
+    row.innerHTML = `<span class="dot" style="background:${DET_COLORS[i]}"></span>
+      <span>D${i + 1} · ${esc(owner?.name ?? "?")}${isMyPiece ? " ⭐" : ""} <span class="tag">@${esc(stDisplay(d.position))}</span></span>
+      <span class="tk">${tkChip("taxi", d.tickets.taxi)}${tkChip("bus", d.tickets.bus)}${tkChip("underground", d.tickets.underground)}</span>`;
+    row.onclick = () => panToStation(d.position);
+    panel.appendChild(row);
+  });
+}
+
+function tkChip(t, n) {
+  return `<span class="tkch" style="background:${TICKET_COLORS[t]}"></span><b>${n}</b>&nbsp;`;
+}
+function playerName(id) { return lobby?.players.find((p) => p.id === id)?.name ?? "?"; }
+
+// always-on marker for your own pieces: beacon glow + bobbing YOU flag
+function addYouMarker(st, color) {
+  pieceLayer.appendChild(svgEl("circle", { cx: st.x, cy: st.y - 24, r: 22, fill: color, class: "beacon" }));
+  const f = svgEl("g", { class: "you-flag" });
+  f.appendChild(svgEl("line", { x1: st.x, y1: st.y - 38, x2: st.x, y2: st.y - 52, stroke: "#1a1a1a", "stroke-width": 2 }));
+  f.appendChild(svgEl("rect", { x: st.x - 17, y: st.y - 66, width: 34, height: 15, rx: 3, fill: "#f2c200", stroke: "#1a1a1a", "stroke-width": 1.2 }));
+  const t = svgEl("text", { x: st.x, y: st.y - 58 });
+  t.textContent = "YOU";
+  f.appendChild(t);
+  pieceLayer.appendChild(f);
+}
+
+// sidebar list of valid moves, grouped by mode; hover highlights, click moves
+function renderDepartures(show) {
+  $("departures-section").style.display = show && myMoves?.length ? "block" : "none";
+  if (!show || !myMoves?.length) return;
+  $("departures-title").textContent = `Departures (${myMoves.length})`;
+  const box = $("departures");
+  box.innerHTML = "";
+  const order = { taxi: 0, bus: 1, underground: 2, black: 3 };
+  const sorted = [...myMoves].sort((a, b) => order[a.ticket] - order[b.ticket] || a.to - b.to);
+  for (const m of sorted) {
+    const mode = theme.modes[m.ticket];
+    const row = document.createElement("div");
+    row.className = "dep-row";
+    row.innerHTML = `<span class="dep-chip" style="background:${mode.color};color:${mode.text}">${esc(mode.short)}</span>
+      <span class="dep-dest">${esc(theme.names ? theme.names[m.to] : "Station " + m.to)}</span>
+      <span class="dep-num">#${m.to}</span>`;
+    const g = () => stationLayer.querySelector(`[data-id="${m.to}"]`);
+    row.onmouseenter = () => g()?.classList.add("dep-hover");
+    row.onmouseleave = () => g()?.classList.remove("dep-hover");
+    row.onclick = () => sendMsg({ type: "move", move: { to: m.to, ticket: m.ticket } });
+    box.appendChild(row);
+  }
+}
+
+// ---------- moving ----------
+function onStationClick(stationId, ev) {
+  if (!myMoves) return;
+  const options = myMoves.filter((m) => m.to === stationId);
+  if (options.length === 0) return;
+  if (options.length === 1) return sendMsg({ type: "move", move: options[0] });
+  // multiple ticket options → picker
+  const picker = $("ticket-picker");
+  picker.innerHTML = "";
+  for (const opt of options) {
+    const b = document.createElement("button");
+    b.style.background = TICKET_COLORS[opt.ticket];
+    b.style.color = tText(opt.ticket);
+    b.textContent = `${tLabel(opt.ticket)} → ${stDisplay(opt.to)}`;
+    b.onclick = () => { picker.style.display = "none"; sendMsg({ type: "move", move: opt }); };
+    picker.appendChild(b);
+  }
+  const wrap = $("board-wrap").getBoundingClientRect();
+  picker.style.left = Math.min(ev.clientX - wrap.left, wrap.width - 180) + "px";
+  picker.style.top = Math.min(ev.clientY - wrap.top, wrap.height - 120) + "px";
+  picker.style.display = "block";
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#ticket-picker") && !e.target.closest(".station")) {
+    $("ticket-picker").style.display = "none";
+  }
+});
+$("btn-double").onclick = () => sendMsg({ type: "move", move: { double: true } });
+
+// ---------- chat ----------
+function addChat(from, text) {
+  const log = $("chat-log");
+  const div = document.createElement("div");
+  div.innerHTML = `<b>${esc(from)}:</b> ${esc(text)}`;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+$("btn-chat").onclick = sendChat;
+$("chat-input").addEventListener("keydown", (e) => { if (e.key === "Enter") sendChat(); });
+function sendChat() {
+  const inp = $("chat-input");
+  if (inp.value.trim()) { sendMsg({ type: "chat", text: inp.value }); inp.value = ""; }
+}
+
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+// initial theme + resume session on load
+// dev: /?preview=mumbai renders the bare board with no game
+const pv = new URLSearchParams(location.search).get("preview");
+if (pv) {
+  applyTheme(pv);
+  showScreen("game");
+} else {
+  applyTheme(DEFAULT_MAP);
+  tryResume();
+}
+</script>
+</body>
+</html>

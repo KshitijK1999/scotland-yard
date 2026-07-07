@@ -1,0 +1,17 @@
+{
+  "name": "scotland-yard",
+  "version": "1.0.0",
+  "description": "Online multiplayer Scotland Yard board game",
+  "type": "module",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test test/engine.test.js",
+    "build-board": "node tools/build-board.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
